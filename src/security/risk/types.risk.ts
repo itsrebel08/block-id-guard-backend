@@ -1,3 +1,5 @@
+import { TypeVerificationResult } from "../../ai/validators/documentTypeVerifier";
+
 export type RiskInput = {
   userId?: number;
   ip: string;
@@ -5,7 +7,6 @@ export type RiskInput = {
   eventType: "DOCUMENT_UPLOAD" | "SENSITIVE_ACTION";
   timestamp: Date;
 
-  // ✅ Enhanced document intelligence signals
   documentIntelligence?: {
     isDummy: boolean;
     suspectedForgery: boolean;
@@ -13,9 +14,9 @@ export type RiskInput = {
     wordCount?: number;
     containsSensitive?: boolean;
     isBlurry?: boolean;
+    typeVerification?: TypeVerificationResult;
   };
 
-  // ✅ Behavioral signals
   rapidUploads?: boolean;
   multipleFailures?: boolean;
 };

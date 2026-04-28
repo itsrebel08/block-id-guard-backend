@@ -2,18 +2,21 @@ import prisma from "../../lib/prisma";
 import { calculateRiskScore } from "../risk/engine.risk";
 import { runPolicyEngine } from "../policy/engine.policy";
 import { generateAIAdvisory } from "../../ai/ai.advisory";
+import { TypeVerificationResult } from "../../ai/validators/documentTypeVerifier";
 
 type Input = {
   documentId: number;
   userId?: number;
   ip: string;
   userAgent?: string;
-
-  // ✅ NEW
   documentIntelligence?: {
     isDummy: boolean;
     suspectedForgery: boolean;
     documentType: string;
+    wordCount?: number;
+    containsSensitive?: boolean;
+    isBlurry?: boolean;
+    typeVerification?: TypeVerificationResult;
   };
 };
 
@@ -36,21 +39,33 @@ export const evaluateDocumentRisk = async (input: Input) => {
   const ai = generateAIAdvisory({
     riskScore: risk.score,
     riskLevel: risk.level === "CRITICAL" ? "HIGH" : risk.level,
+    riskVerdict: risk.verdict,
     riskReasons: risk.reasons,
     behaviorFlags: [],
+    documentIntelligence: input.documentIntelligence
+      ? {
+          isDummy: input.documentIntelligence.isDummy,
+          suspectedForgery: input.documentIntelligence.suspectedForgery,
+          documentType: input.documentIntelligence.documentType,
+          validityReasons: risk.reasons,
+          forgeryIndicators: [],
+          typeVerification: input.documentIntelligence.typeVerification,
+        }
+      : undefined,
   });
+
+  const snapshotData = {
+    riskScore: risk.score,
+    riskLevel: risk.level,
+    aiVerdict: ai.recommendation,
+    aiReason: ai.explanation,
+    policyFlags: [policy.decision],
+    behaviorFlags: ai.signals,
+  };
 
   await prisma.documentRiskSnapshot.upsert({
     where: { documentId: input.documentId },
-    update: {},
-    create: {
-      documentId: input.documentId,
-      riskScore: risk.score,
-      riskLevel: risk.level,
-      aiVerdict: ai.recommendation,
-      aiReason: ai.explanation,
-      policyFlags: [policy.decision],
-      behaviorFlags: [],
-    },
+    update: snapshotData,
+    create: { documentId: input.documentId, ...snapshotData },
   });
 };

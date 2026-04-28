@@ -6,6 +6,12 @@ import { writeAuditLog } from "../utils/audit.util";
 import { extractDocumentSignals } from "../ai/extractors/document.extractor";
 import { runDocumentIntelligence } from "../ai/orchestrators/documentIntelligence.orchestrator";
 import { evaluateDocumentRisk } from "../security/orchestrator/documentRisk.orchestrator";
+import { DeclaredDocType } from "../ai/validators/documentTypeVerifier";
+
+const VALID_DOC_TYPES: DeclaredDocType[] = [
+  "AADHAAR", "PAN", "ELECTRICITY_BILL", "WATER_BILL",
+  "BANK_STATEMENT", "SALARY_SLIP", "OTHER",
+];
 
 export const uploadDocument = async (req: AuthRequest, res: Response) => {
   try {
@@ -17,9 +23,14 @@ export const uploadDocument = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: "No file uploaded" });
     }
 
+    const declaredType: DeclaredDocType =
+      VALID_DOC_TYPES.includes(req.body.documentType as DeclaredDocType)
+        ? (req.body.documentType as DeclaredDocType)
+        : "OTHER";
+
     const document = await prisma.document.create({
       data: {
-        title: req.file.originalname,
+        title: req.body.title || req.file.originalname,
         content: req.body.description || "Uploaded document",
         filePath: `/uploads/${req.file.filename}`,
         fileType: req.file.mimetype,
@@ -27,16 +38,9 @@ export const uploadDocument = async (req: AuthRequest, res: Response) => {
       },
     });
 
-    const absolutePath = path.resolve(
-      process.cwd(),
-      "uploads",
-      req.file.filename
-    );
+    const absolutePath = path.resolve(process.cwd(), "uploads", req.file.filename);
 
-    const extraction = await extractDocumentSignals(
-      absolutePath,
-      req.file.mimetype
-    );
+    const extraction = await extractDocumentSignals(absolutePath, req.file.mimetype);
 
     await prisma.documentAIExtraction.create({
       data: {
@@ -57,6 +61,7 @@ export const uploadDocument = async (req: AuthRequest, res: Response) => {
       containsSensitive: extraction.text?.containsSensitiveTerms ?? false,
       isBlurry: extraction.image?.isBlurry,
       possibleForgery: extraction.image?.possibleForgery,
+      declaredType,
     });
 
     await evaluateDocumentRisk({
@@ -68,13 +73,17 @@ export const uploadDocument = async (req: AuthRequest, res: Response) => {
         isDummy: intelligence.isDummy,
         suspectedForgery: intelligence.suspectedForgery,
         documentType: intelligence.documentType,
+        wordCount: extraction.text?.wordCount,
+        containsSensitive: extraction.text?.containsSensitiveTerms,
+        isBlurry: extraction.image?.isBlurry,
+        typeVerification: intelligence.typeVerification,
       },
     });
 
     await writeAuditLog({
       action: "DOCUMENT_UPLOADED",
       userId: req.user.userId,
-      payload: { documentId: document.id },
+      payload: { documentId: document.id, declaredType },
     });
 
     res.status(201).json({ document, intelligence });

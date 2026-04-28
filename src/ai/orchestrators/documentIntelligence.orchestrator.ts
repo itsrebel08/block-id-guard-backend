@@ -1,6 +1,11 @@
 import { classifyDocumentType } from "../classifiers/documentType.classifier";
 import { classifyDocumentValidity } from "../classifiers/documentValidity.classifier";
 import { detectForgerySignals } from "../classifiers/documentForgery.classifier";
+import {
+  verifyDocumentType,
+  DeclaredDocType,
+  TypeVerificationResult,
+} from "../validators/documentTypeVerifier";
 
 export type DocumentIntelligenceResult = {
   documentType: string;
@@ -8,6 +13,7 @@ export type DocumentIntelligenceResult = {
   validityReasons: string[];
   suspectedForgery: boolean;
   forgeryIndicators: string[];
+  typeVerification?: TypeVerificationResult;
 };
 
 export const runDocumentIntelligence = (input: {
@@ -16,34 +22,23 @@ export const runDocumentIntelligence = (input: {
   containsSensitive?: boolean;
   isBlurry?: boolean;
   possibleForgery?: boolean;
+  declaredType?: DeclaredDocType;
 }): DocumentIntelligenceResult => {
-  // ============================
-  // 🛡 Normalize inputs
-  // ============================
   const rawText = input.rawText?.trim() || "";
   const wordCount = input.wordCount ?? 0;
   const containsSensitive = input.containsSensitive ?? false;
   const isBlurry = input.isBlurry ?? false;
   const possibleForgery = input.possibleForgery ?? false;
 
-  // ============================
-  // 📄 Document Type
-  // ============================
   const docType = classifyDocumentType(rawText);
-
-  // ============================
-  // ❌ Dummy / Validity Detection
-  // ============================
   const validity = classifyDocumentValidity(rawText, wordCount);
+  const forgery = detectForgerySignals(containsSensitive, isBlurry, possibleForgery);
 
-  // ============================
-  // 🔍 Forgery Detection
-  // ============================
-  const forgery = detectForgerySignals(
-    containsSensitive,
-    isBlurry,
-    possibleForgery
-  );
+  // Run type verification only when user declares a specific type
+  let typeVerification: TypeVerificationResult | undefined;
+  if (input.declaredType && input.declaredType !== "OTHER") {
+    typeVerification = verifyDocumentType(rawText, input.declaredType);
+  }
 
   return {
     documentType: docType,
@@ -51,5 +46,6 @@ export const runDocumentIntelligence = (input: {
     validityReasons: validity.reasons,
     suspectedForgery: forgery.suspectedForgery,
     forgeryIndicators: forgery.indicators,
+    typeVerification,
   };
 };

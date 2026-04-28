@@ -5,13 +5,11 @@ export const evaluateRules = (input: RiskInput) => {
   let score = 0;
   const reasons: string[] = [];
 
-  // Base rules
   if (!input.userAgent) {
     score += RISK_WEIGHTS.SUSPICIOUS_USER_AGENT;
     reasons.push("Missing or suspicious user agent");
   }
 
-  // ✅ Enhanced Document intelligence rules
   if (input.documentIntelligence?.isDummy) {
     score += RISK_WEIGHTS.INVALID_DOCUMENT;
     reasons.push("Dummy or meaningless document detected");
@@ -22,8 +20,10 @@ export const evaluateRules = (input: RiskInput) => {
     reasons.push("Possible forged document");
   }
 
-  // ✅ NEW: Content analysis
-  if (input.documentIntelligence?.wordCount && input.documentIntelligence.wordCount < 10) {
+  if (
+    input.documentIntelligence?.wordCount !== undefined &&
+    input.documentIntelligence.wordCount < 10
+  ) {
     score += 20;
     reasons.push("Document content too short or empty");
   }
@@ -38,7 +38,18 @@ export const evaluateRules = (input: RiskInput) => {
     reasons.push("Image quality too low or blurry");
   }
 
-  // ✅ NEW: Behavioral patterns
+  // Document type mismatch — strict multi-check gate
+  if (input.documentIntelligence?.typeVerification) {
+    const tv = input.documentIntelligence.typeVerification;
+    if (!tv.isMatch) {
+      score += RISK_WEIGHTS.TYPE_MISMATCH;
+      reasons.push(`TYPE MISMATCH [${tv.declaredType}]: ${tv.failedChecks.length} check(s) failed`);
+      tv.failedChecks.forEach(fc => reasons.push(`  ↳ ${fc}`));
+      if (tv.suspectedActualType)
+        reasons.push(`Suspected actual type: ${tv.suspectedActualType} (detection score: ${tv.detectedScore})`);
+    }
+  }
+
   if (input.rapidUploads) {
     score += RISK_WEIGHTS.RAPID_REQUESTS;
     reasons.push("Unusual upload frequency detected");
