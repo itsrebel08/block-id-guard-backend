@@ -3,30 +3,28 @@
     /* ===== Language & Runtime ===== */
     "target": "ES2022",
     "lib": ["ES2022"],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
 
     /* ===== Project Structure ===== */
     "rootDir": "src",
     "outDir": "dist",
+    "baseUrl": "./",
 
-    /* ===== Absolute Imports (IMPORTANT) ===== */
-    "baseUrl": "src",
-    "paths": {
-      "@security/*": ["security/*"],
-      "@lib/*": ["lib/*"],
-      "@config/*": ["config/*"]
-    },
+    /* ===== Nest / Decorators ===== */
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
 
     /* ===== Type Safety ===== */
     "strict": true,
+    "strictPropertyInitialization": false,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
 
     /* ===== Interop & DX ===== */
     "esModuleInterop": true,
     "resolveJsonModule": true,
-    "isolatedModules": true,
+    "allowSyntheticDefaultImports": true,
 
     /* ===== Output ===== */
     "sourceMap": true
